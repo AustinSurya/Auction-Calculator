@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Austin's Auction Calculator</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      margin: 20px;
+      background: linear-gradient(120deg, #f0f4ff, #fdfdfd);
+      color: #333;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 25px;
+      font-size: 2rem;
+      color: #222;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+    }
+    .summary {
+      margin-bottom: 30px;
+      animation: fadeIn 1s ease-in;
+    }
+    .summary table {
+      width: 100%;
+      border-collapse: collapse;
+      box-shadow: 0px 4px 12px rgba(0,0,0,0.1);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .summary th, .summary td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: center;
+      background: #fff;
+    }
+    .summary th {
+      background: #007bff;
+      color: white;
+      font-size: 15px;
+    }
+    .summary td {
+      transition: background 0.3s;
+    }
+    .summary tr:hover td {
+      background: #f1f7ff;
+    }
+    .teams {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .team {
+      background: #fff;
+      padding: 15px;
+      border-radius: 12px;
+      box-shadow: 0px 4px 10px rgba(0,0,0,0.1);
+      transition: transform 0.3s, box-shadow 0.3s;
+      animation: fadeInUp 0.8s ease-in;
+    }
+    .team:hover {
+      transform: translateY(-4px);
+      box-shadow: 0px 6px 14px rgba(0,0,0,0.15);
+    }
+    .team input.teamName {
+      width: 100%;
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      border: none;
+      background: #f4f6ff;
+      padding: 8px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      color: #333;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+    table input {
+      width: 90%;
+      padding: 5px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 6px;
+      text-align: center;
+      font-size: 14px;
+    }
+    th {
+      background: #f9fafc;
+    }
+    .results {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #f1f7ff;
+      border-left: 5px solid #007bff;
+      font-size: 14px;
+      box-shadow: inset 0px 2px 6px rgba(0,0,0,0.05);
+      animation: fadeIn 0.6s ease-in;
+    }
+    .results strong {
+      color: #007bff;
+    }
+    @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+    @keyframes fadeInUp { from {opacity: 0; transform: translateY(20px);} to {opacity: 1; transform: translateY(0);} }
+  </style>
+</head>
+<body>
+  <h1>⚡AUSTIN'S POWER BID⚡</h1>
+
+  <div class="summary">
+    <h2> Summary Table</h2>
+    <table id="summaryTable">
+      <thead>
+        <tr>
+          <th>Team</th>
+          <th>Used Budget</th>
+          <th>Remaining Budget</th>
+          <th>Remaining Players</th>
+          <th>Max Valid Bid</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="teams" id="teams"></div>
+
+  <script>
+    const totalbudget = 50000;
+    const totalPlayers = 12;
+    const teamCount = 6;
+    const teamsContainer = document.getElementById("teams");
+    const summaryBody = document.querySelector("#summaryTable tbody");
+
+    // Create teams UI
+    for (let t = 1; t <= teamCount; t++) {
+      let teamDiv = document.createElement("div");
+      teamDiv.className = "team";
+      teamDiv.innerHTML = `
+        <input type="text" id="team${t}_name" class="teamName" value="Team ${t}">
+        <table>
+          <thead>
+            <tr><th>Player</th><th>Age</th><th>Price</th></tr>
+          </thead>
+          <tbody>
+            ${Array.from({length: totalPlayers}, (_, i) =>
+              `<tr>
+                <td><input type="text" id="team${t}_player${i+1}_name" placeholder="Player ${i+1}"></td>
+                <td><input type="number" id="team${t}_player${i+1}_age" placeholder="Age"></td>
+                <td><input type="number" id="team${t}_player${i+1}_price" placeholder="0"></td>
+              </tr>`
+            ).join("")}
+          </tbody>
+        </table>
+        <div class="results" id="team${t}_results"></div>`;
+      teamsContainer.appendChild(teamDiv);
+    }
+
+    // Save all data to localStorage
+    function saveData() {
+      let data = {};
+      for (let t = 1; t <= teamCount; t++) {
+        data[`team${t}_name`] = document.getElementById(`team${t}_name`).value;
+        for (let i = 1; i <= totalPlayers; i++) {
+          ["name", "age", "price"].forEach(field => {
+            data[`team${t}_player${i}_${field}`] = document.getElementById(`team${t}_player${i}_${field}`).value;
+          });
+        }
+      }
+      localStorage.setItem("auctionData", JSON.stringify(data));
+    }
+
+    // Load saved data
+    function loadData() {
+      let saved = localStorage.getItem("auctionData");
+      if (!saved) return;
+      let data = JSON.parse(saved);
+      Object.keys(data).forEach(id => {
+        if (document.getElementById(id)) {
+          document.getElementById(id).value = data[id];
+        }
+      });
+    }
+
+    function calculateTeam(t) {
+      let remainingplayers = totalPlayers;
+      let usedbudget = 0;
+      let nthplayer = 1;
+
+      for (let i = 1; i <= totalPlayers; i++) {
+        let value = parseInt(document.getElementById(`team${t}_player${i}_price`).value) || 0;
+        if (value !== 0) {
+          remainingplayers--;
+          nthplayer++;
+        }
+        usedbudget += value;
+      }
+
+      let remainingplayersamt = remainingplayers * 1000;
+      let validbiddingamount = totalbudget - usedbudget - remainingplayersamt + 1000;
+      let remainingbudget = totalbudget - usedbudget;
+
+      return {
+        name: document.getElementById(`team${t}_name`).value,
+        usedbudget,
+        remainingbudget,
+        remainingplayers,
+        validbiddingamount: validbiddingamount-1000 < 0 ? "INVALID" : "₹" + validbiddingamount,
+        nthplayer
+      };
+    }
+
+    function updateSummary() {
+      summaryBody.innerHTML = "";
+      for (let t = 1; t <= teamCount; t++) {
+        let result = calculateTeam(t);
+        let row = `<tr>
+          <td>${result.name}</td>
+          <td>₹${result.usedbudget}</td>
+          <td>₹${result.remainingbudget}</td>
+          <td>${result.remainingplayers}</td>
+          <td>${result.validbiddingamount}</td>
+        </tr>`;
+        summaryBody.innerHTML += row;
+        document.getElementById(`team${t}_results`).innerHTML = `
+          <strong>USED BUDGET:</strong> ₹${result.usedbudget}<br>
+          <strong>REMAINING BUDGET :</strong> ₹${result.remainingbudget}<br>
+          <strong>REMAINING PLAYERS:</strong> ${result.remainingplayers}<br>
+          <strong>${result.nthplayer}th PLAYER'S MAX VALID BID:</strong> ${result.validbiddingamount}
+        `;
+      }
+      saveData(); // auto-save whenever updated
+    }
+
+    // Attach listeners
+    for (let t = 1; t <= teamCount; t++) {
+      document.getElementById(`team${t}_name`).addEventListener("input", updateSummary);
+      for (let i = 1; i <= totalPlayers; i++) {
+        ["price","name","age"].forEach(field => {
+          document.getElementById(`team${t}_player${i}_${field}`).addEventListener("input", updateSummary);
+        });
+      }
+    }
+
+    // Load saved data before first render
+    loadData();
+    updateSummary();
+  </script>
+</body>
+</html>
